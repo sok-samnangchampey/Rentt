@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Lock,
   Mail,
+  Sparkles,
 } from "lucide-react";
 import { APP_NAME } from "@/lib/branding";
 import { createClient } from "@/lib/supabase/client";
@@ -24,6 +25,44 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+
+  async function handleDemoLogin() {
+    setError(null);
+    setNotice(null);
+
+    if (!configured) {
+      setError(
+        "Supabase credentials are not configured yet. Copy .env.local.example to .env.local and add your Supabase project keys."
+      );
+      return;
+    }
+
+    setDemoLoading(true);
+    try {
+      const supabase = createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: "demo@rentt.app",
+        password: "DemoUser2026!",
+      });
+
+      if (signInError) {
+        setError(signInError.message);
+        setDemoLoading(false);
+        return;
+      }
+
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to sign in to the demo workspace right now."
+      );
+      setDemoLoading(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -230,7 +269,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || demoLoading}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading
@@ -243,6 +282,26 @@ export default function LoginPage() {
               {!loading && <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-200" />
+            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              or
+            </span>
+            <div className="h-px flex-1 bg-slate-200" />
+          </div>
+
+          <button
+            type="button"
+            disabled={loading || demoLoading}
+            onClick={handleDemoLogin}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Sparkles className="h-4 w-4 text-amber-500" />
+            {demoLoading
+              ? "Opening Demo Workspace..."
+              : "Try Demo Workspace (No Sign Up)"}
+          </button>
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-500">

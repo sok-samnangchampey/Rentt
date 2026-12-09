@@ -8,6 +8,7 @@ import {
   Building2,
   CheckCircle2,
   DoorClosed,
+  Info,
   LayoutGrid,
   LogOut,
   Pencil,
@@ -30,12 +31,14 @@ import type { IdType, RoomStatus } from "@/types/database";
 interface AppShellProps {
   children: React.ReactNode;
   isDemoMode?: boolean;
+  isDemoAccount?: boolean;
   workspaceName?: string;
 }
 
 export function AppShell({
   children,
   isDemoMode = false,
+  isDemoAccount = false,
   workspaceName = DEFAULT_WORKSPACE_NAME,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -324,6 +327,28 @@ export function AppShell({
           </div>
         </div>
       </header>
+
+      {isDemoAccount && (
+        <div className="border-b border-sky-200 bg-sky-50/90">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-sky-900 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2">
+              <Info className="h-4 w-4 shrink-0 text-sky-600" />
+              <span>
+                You are viewing the public <strong>Rentt Demo Workspace</strong>.
+                Create a free account to manage your own private building.
+              </span>
+            </div>
+            <form action={signOutAction}>
+              <button
+                type="submit"
+                className="inline-flex items-center rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-900 transition hover:bg-sky-100"
+              >
+                Create Free Account
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {navToast && (
         <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">

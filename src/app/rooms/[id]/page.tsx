@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { RoomDetailClient } from "@/components/RoomDetailClient";
 import { getRoomDetailData } from "@/lib/data";
-import { getWorkspaceName } from "@/lib/workspace";
+import { getUserWorkspaceContext } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +18,9 @@ export default async function RoomDetailPage({ params }: RoomPageProps) {
     notFound();
   }
 
-  const [data, workspaceName] = await Promise.all([
+  const [data, { workspaceName, isDemoAccount }] = await Promise.all([
     getRoomDetailData(roomId),
-    getWorkspaceName(),
+    getUserWorkspaceContext(),
   ]);
 
   if (!data) {
@@ -28,7 +28,11 @@ export default async function RoomDetailPage({ params }: RoomPageProps) {
   }
 
   return (
-    <AppShell isDemoMode={data.isDemoMode} workspaceName={workspaceName}>
+    <AppShell
+      isDemoMode={data.isDemoMode}
+      isDemoAccount={isDemoAccount}
+      workspaceName={workspaceName}
+    >
       <RoomDetailClient data={data} />
     </AppShell>
   );
