@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased selection:bg-slate-900 selection:text-white;
+  }
+}
+
+/* Smooth tabular numerals for financial figures */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
