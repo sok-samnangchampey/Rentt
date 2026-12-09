@@ -101,8 +101,8 @@ export default function LoginPage() {
         </h1>
         <p className="mt-1.5 text-center text-sm text-slate-600">
           {mode === "signin"
-            ? "Sign in to access your private apartment workspace"
-            : "Create your account to manage your own rooms & tenants"}
+            ? `Sign in to your ${APP_NAME} apartment workspace`
+            : `Create your ${APP_NAME} account to manage your rooms & tenants`}
         </p>
       </div>
 

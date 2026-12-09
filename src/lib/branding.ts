@@ -1,2 +1,2 @@
-export const APP_NAME = "Apartment Manager";
+export const APP_NAME = "Rentt";
 export const DEFAULT_WORKSPACE_NAME = "My Apartment";

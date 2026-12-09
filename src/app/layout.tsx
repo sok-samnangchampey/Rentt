@@ -10,9 +10,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: APP_NAME,
+  title: `${APP_NAME} — Apartment Management`,
   description:
-    "Multi-tenant apartment management dashboard for staggered rent tracking, partial payments, lease renewals, and private tenant ID vault.",
+    "Rentt is an apartment management dashboard for staggered rent tracking, partial payments, lease renewals, and a private tenant ID vault.",
 };
 
 export default function RootLayout({
