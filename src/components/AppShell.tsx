@@ -232,20 +232,21 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Link href="/" className="flex items-center gap-2.5 min-w-0">
+        {/* Primary Row: Brand + Desktop Nav + Desktop Actions + Sign Out */}
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 md:h-16 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-initial md:gap-5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Link href="/" className="flex min-w-0 items-center gap-2.5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
                   <Building2 className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 leading-tight">
-                  <span className="block max-w-[130px] truncate text-sm font-bold tracking-tight text-slate-900 sm:max-w-[200px]">
+                  <span className="block max-w-[160px] truncate text-sm font-bold tracking-tight text-slate-900 sm:max-w-[220px]">
                     {displayWorkspaceName}
                   </span>
-                  <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
+                  <span className="block text-[11px] font-medium text-slate-500">
                     {APP_NAME}
                   </span>
                 </div>
@@ -261,7 +262,8 @@ export function AppShell({
               </button>
             </div>
 
-            <nav className="flex items-center gap-1">
+            {/* Desktop Navigation */}
+            <nav className="hidden items-center gap-1 md:flex">
               {navItems.map((item) => {
                 const isActive = item.exact
                   ? pathname === item.href || pathname.startsWith("/rooms/")
@@ -271,7 +273,7 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition sm:px-3 sm:text-sm ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition whitespace-nowrap ${
                       isActive
                         ? "bg-slate-900 text-white shadow-sm"
                         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -285,26 +287,24 @@ export function AppShell({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Quick Actions: New Room & Add Tenant */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Desktop Quick Actions */}
             <button
               type="button"
               onClick={openNewRoom}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+              className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 md:inline-flex whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5 text-slate-600" />
-              <span className="hidden md:inline">New Room</span>
-              <span className="md:hidden">Room</span>
+              <span>New Room</span>
             </button>
 
             <button
               type="button"
               onClick={openAddTenant}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              className="hidden items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 md:inline-flex whitespace-nowrap"
             >
               <UserPlus className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Add Tenant</span>
-              <span className="md:hidden">Tenant</span>
+              <span>Add Tenant</span>
             </button>
 
             {isDemoMode && (
@@ -318,12 +318,60 @@ export function AppShell({
               <button
                 type="submit"
                 title="Sign Out"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                aria-label="Sign Out"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">Sign Out</span>
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             </form>
+          </div>
+        </div>
+
+        {/* Mobile Second Row (375px+): Nav + Quick Actions wrapped cleanly with zero overflow */}
+        <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 md:hidden">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+            <nav className="flex items-center gap-1">
+              {navItems.map((item) => {
+                const isActive = item.exact
+                  ? pathname === item.href || pathname.startsWith("/rooms/")
+                  : pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                      isActive
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={openNewRoom}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5 text-slate-600" />
+                <span>Room</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAddTenant}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 whitespace-nowrap"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Tenant</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>

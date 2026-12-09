@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,6 +14,8 @@ import {
   Clock,
   DollarSign,
   DoorOpen,
+  Download,
+  Loader2,
   Lock,
   Pencil,
   Plus,
@@ -41,6 +43,11 @@ import {
   resolveRoomUrgency,
 } from "@/lib/billing";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/branding";
+import {
+  buildRoomsCsv,
+  getReportCsvFilename,
+  getRoomStatusLabel,
+} from "@/lib/csv";
 import type {
   DashboardData,
   DashboardRoomCard,
@@ -137,6 +144,7 @@ export function DashboardClient({
   workspaceName = DEFAULT_WORKSPACE_NAME,
 }: DashboardClientProps) {
   const router = useRouter();
+  const [isRefreshing, startRefreshTransition] = useTransition();
   const [rooms, setRooms] = useState<DashboardRoomCard[]>(initialData.rooms);
   const [kpis, setKpis] = useState(initialData.kpis);
   const [displayWorkspaceName, setDisplayWorkspaceName] =
@@ -199,6 +207,38 @@ export function DashboardClient({
   function showToast(message: string) {
     setToast(message);
     setTimeout(() => setToast(null), 4000);
+  }
+
+  function refreshDashboard() {
+    startRefreshTransition(() => {
+      router.refresh();
+    });
+  }
+
+  function handleExportCsv() {
+    if (filteredRooms.length === 0) {
+      showToast("No visible rooms to export.");
+      return;
+    }
+
+    const csvContent = buildRoomsCsv(filteredRooms);
+    const filename = getReportCsvFilename();
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    showToast(
+      `Exported ${filteredRooms.length} ${
+        filteredRooms.length === 1 ? "room" : "rooms"
+      } to ${filename}`
+    );
   }
 
   function applyInvoicesMutation(
@@ -719,34 +759,54 @@ export function DashboardClient({
         </div>
       </section>
 
-      {/* Filter Pills */}
-      <section className="flex flex-wrap items-center gap-2">
-        {filterPills.map((pill) => {
-          const isSelected = activeFilter === pill.key;
-          return (
-            <button
-              key={pill.key}
-              type="button"
-              onClick={() => setActiveFilter(pill.key)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                isSelected
-                  ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-              }`}
-            >
-              <span>{pill.label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
+      {/* Filter Pills + Export CSV Toolbar */}
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          {filterPills.map((pill) => {
+            const isSelected = activeFilter === pill.key;
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={() => setActiveFilter(pill.key)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
                   isSelected
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-100 text-slate-600"
+                    ? "border-slate-900 bg-slate-900 text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                {pill.count}
-              </span>
-            </button>
-          );
-        })}
+                <span>{pill.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
+                    isSelected
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {pill.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          {isRefreshing && (
+            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Syncing...
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filteredRooms.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </button>
+        </div>
       </section>
 
       {/* Room Cards Grid */}
@@ -815,27 +875,7 @@ export function DashboardClient({
                         {card.statusOverride !== "auto" && (
                           <Lock className="h-2.5 w-2.5" />
                         )}
-                        {card.urgency === "gray"
-                          ? card.room.status === "maintenance"
-                            ? "Maintenance"
-                            : "Vacant"
-                          : card.statusOverride === "paid"
-                            ? "Paid"
-                            : card.statusOverride === "overdue"
-                              ? "Overdue"
-                              : card.statusOverride === "partial"
-                                ? "Partial"
-                                : card.isOverdue
-                                  ? "Overdue"
-                                  : card.contractStatus === "holdover"
-                                    ? "Holdover"
-                                    : card.hasPartialPayment
-                                      ? "Partial"
-                                      : card.isDueSoon
-                                        ? "Due Soon"
-                                        : card.contractStatus === "expiring"
-                                          ? "Expiring"
-                                          : "Paid"}
+                        {getRoomStatusLabel(card)}
                       </span>
                     </div>
                   </div>
@@ -994,7 +1034,7 @@ export function DashboardClient({
         onClose={() => setEditingRoomId(null)}
         onSaved={(roomNum) => {
           showToast(`Updated Room ${roomNum} & lease details.`);
-          router.refresh();
+          refreshDashboard();
         }}
         onMarkedPaid={applyMarkedPaidLocally}
       />

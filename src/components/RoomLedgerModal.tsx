@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Check,
   Edit3,
+  Loader2,
   Plus,
   Trash2,
   X,
@@ -152,14 +153,14 @@ export function RoomLedgerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2.5 backdrop-blur-[2px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Ledger for Room ${card.room.room_number}`}
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
           <div>
             <div className="flex items-center gap-2">
               <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
@@ -195,7 +196,7 @@ export function RoomLedgerModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {error && (
             <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
@@ -291,151 +292,160 @@ export function RoomLedgerModal({
                   </div>
                 </div>
 
-                {/* Payment rows */}
-                <div className="divide-y divide-slate-100">
+                {/* Payment rows (scrolls horizontally on narrow screens inside container) */}
+                <div className="w-full overflow-x-auto">
                   {inv.payments.length === 0 ? (
                     <p className="px-4 py-4 text-xs text-slate-500">
                       No payments logged for this invoice yet.
                     </p>
                   ) : (
-                    inv.payments.map((p) => {
-                      const isEditing = editingPaymentId === p.id;
-                      const isBusy = busyId === p.id;
+                    <table className="w-full min-w-[520px] text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-100 bg-slate-50/40 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          <th className="px-4 py-2">Date</th>
+                          <th className="px-3 py-2">Amount</th>
+                          <th className="px-3 py-2">Method</th>
+                          <th className="px-3 py-2">Notes</th>
+                          <th className="px-4 py-2 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {inv.payments.map((p) => {
+                          const isEditing = editingPaymentId === p.id;
+                          const isBusy = busyId === p.id;
 
-                      if (isEditing) {
-                        return (
-                          <div
-                            key={p.id}
-                            className="bg-amber-50/40 px-4 py-3.5 space-y-3"
-                          >
-                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                              <div>
-                                <label className="block text-[11px] font-semibold text-slate-600">
-                                  Amount Paid ($)
-                                </label>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  min="0.01"
-                                  value={editAmount}
-                                  onChange={(e) =>
-                                    setEditAmount(e.target.value)
-                                  }
-                                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 focus:border-slate-900 focus:outline-none"
-                                />
-                              </div>
+                          if (isEditing) {
+                            return (
+                              <tr key={p.id} className="bg-amber-50/40">
+                                <td className="px-4 py-2.5">
+                                  <input
+                                    type="date"
+                                    value={editDate}
+                                    onChange={(e) => setEditDate(e.target.value)}
+                                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                                  />
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0.01"
+                                    value={editAmount}
+                                    onChange={(e) =>
+                                      setEditAmount(e.target.value)
+                                    }
+                                    className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold tabular-nums text-slate-900 focus:border-slate-900 focus:outline-none"
+                                  />
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <select
+                                    value={editMethod}
+                                    onChange={(e) =>
+                                      setEditMethod(
+                                        e.target.value as PaymentMethod
+                                      )
+                                    }
+                                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                                  >
+                                    <option value="bank_transfer">
+                                      Bank Transfer
+                                    </option>
+                                    <option value="cash">Cash</option>
+                                    <option value="other">Other</option>
+                                  </select>
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <input
+                                    type="text"
+                                    value={editNotes}
+                                    onChange={(e) =>
+                                      setEditNotes(e.target.value)
+                                    }
+                                    placeholder="Optional notes..."
+                                    className="w-full min-w-[130px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                                  />
+                                </td>
+                                <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={cancelEdit}
+                                      disabled={isBusy}
+                                      className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => saveEdit(inv.invoice_id, p)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <Check className="h-3 w-3" />
+                                      )}
+                                      Save
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          }
 
-                              <div>
-                                <label className="block text-[11px] font-semibold text-slate-600">
-                                  Payment Date
-                                </label>
-                                <input
-                                  type="date"
-                                  value={editDate}
-                                  onChange={(e) => setEditDate(e.target.value)}
-                                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                                />
-                              </div>
-
-                              <div>
-                                <label className="block text-[11px] font-semibold text-slate-600">
-                                  Method
-                                </label>
-                                <select
-                                  value={editMethod}
-                                  onChange={(e) =>
-                                    setEditMethod(
-                                      e.target.value as PaymentMethod
-                                    )
-                                  }
-                                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                                >
-                                  <option value="bank_transfer">
-                                    Bank Transfer
-                                  </option>
-                                  <option value="cash">Cash</option>
-                                  <option value="other">Other</option>
-                                </select>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                              <input
-                                type="text"
-                                value={editNotes}
-                                onChange={(e) => setEditNotes(e.target.value)}
-                                placeholder="Optional notes..."
-                                className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                              />
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={cancelEdit}
-                                  disabled={isBusy}
-                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => saveEdit(inv.invoice_id, p)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                  {isBusy ? "Saving..." : "Save"}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div
-                          key={p.id}
-                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition hover:bg-slate-50/70"
-                        >
-                          <div className="flex flex-wrap items-center gap-3">
-                            <span className="font-medium text-slate-700 whitespace-nowrap">
-                              {formatShortDate(p.payment_date)}
-                            </span>
-                            <span className="font-bold text-emerald-700 tabular-nums whitespace-nowrap">
-                              +{formatCurrency(p.amount_paid)}
-                            </span>
-                            <span className="inline-flex rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                              {METHOD_LABELS[p.method]}
-                            </span>
-                            {p.notes && (
-                              <span className="text-slate-500">{p.notes}</span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => startEdit(p)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                          return (
+                            <tr
+                              key={p.id}
+                              className="transition hover:bg-slate-50/70"
                             >
-                              <Edit3 className="h-3 w-3" />
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                handleDelete(inv.invoice_id, p.id)
-                              }
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                              {isBusy ? "..." : "Delete"}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })
+                              <td className="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">
+                                {formatShortDate(p.payment_date)}
+                              </td>
+                              <td className="px-3 py-3 font-bold text-emerald-700 tabular-nums whitespace-nowrap">
+                                +{formatCurrency(p.amount_paid)}
+                              </td>
+                              <td className="px-3 py-3 whitespace-nowrap">
+                                <span className="inline-flex rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                  {METHOD_LABELS[p.method]}
+                                </span>
+                              </td>
+                              <td className="px-3 py-3 text-slate-500">
+                                {p.notes || "—"}
+                              </td>
+                              <td className="px-4 py-3 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => startEdit(p)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                                  >
+                                    <Edit3 className="h-3 w-3" />
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      handleDelete(inv.invoice_id, p.id)
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Trash2 className="h-3 w-3" />
+                                    )}
+                                    Delete
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   )}
                 </div>
               </div>

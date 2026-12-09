@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { QueryErrorState } from "@/components/QueryErrorState";
 import { RoomDetailClient } from "@/components/RoomDetailClient";
 import { getRoomDetailData } from "@/lib/data";
 import { getUserWorkspaceContext } from "@/lib/workspace";
@@ -18,10 +19,25 @@ export default async function RoomDetailPage({ params }: RoomPageProps) {
     notFound();
   }
 
-  const [data, { workspaceName, isDemoAccount }] = await Promise.all([
-    getRoomDetailData(roomId),
-    getUserWorkspaceContext(),
-  ]);
+  const { workspaceName, isDemoAccount } = await getUserWorkspaceContext();
+
+  let data;
+  try {
+    data = await getRoomDetailData(roomId);
+  } catch (err) {
+    const message =
+      err instanceof Error
+        ? err.message
+        : "Failed to load this room's contract and invoice ledger.";
+    return (
+      <AppShell isDemoAccount={isDemoAccount} workspaceName={workspaceName}>
+        <QueryErrorState
+          title="Unable to load room ledger"
+          message={message}
+        />
+      </AppShell>
+    );
+  }
 
   if (!data) {
     notFound();
