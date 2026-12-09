@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { EmailOtpType } from "@supabase/supabase-js";
 import {
   AlertCircle,
   ArrowLeft,
@@ -18,9 +19,19 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 const DEMO_EMAIL = "demo@rentt.app";
 
+function decodeParam(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw.replace(/\+/g, " ")).trim() || null;
+  } catch {
+    return raw.trim() || null;
+  }
+}
+
 export default function ResetPasswordPage() {
   const router = useRouter();
   const configured = isSupabaseConfigured();
+  const didInitRef = useRef(false);
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -29,109 +40,164 @@ export default function ResetPasswordPage() {
   const [isDemoUser, setIsDemoUser] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  // One-time recovery initialization guarded by useRef against React Strict Mode double-mount
   useEffect(() => {
+    if (didInitRef.current) return;
+    didInitRef.current = true;
+
     if (!configured) {
+      setDiagnosticError("Supabase environment variables are not configured.");
       setCheckingSession(false);
       return;
     }
 
     const supabase = createClient();
-    let active = true;
 
     async function initRecoverySession() {
-      const searchParams = new URLSearchParams(window.location.search);
-      const rawHash = window.location.hash.startsWith("#")
-        ? window.location.hash.slice(1)
-        : window.location.hash;
-      const hashParams = new URLSearchParams(rawHash);
+      let detail: string | null = null;
 
-      const urlError = searchParams.get("error") || hashParams.get("error");
-      const urlErrorDesc =
-        hashParams.get("error_description") ||
-        searchParams.get("error_description");
+      try {
+        const searchParams = new URLSearchParams(window.location.search);
+        const rawHash = window.location.hash.startsWith("#")
+          ? window.location.hash.slice(1)
+          : window.location.hash;
+        const hashParams = new URLSearchParams(rawHash);
 
-      const accessToken = hashParams.get("access_token");
-      const refreshToken = hashParams.get("refresh_token");
-      const hashType = hashParams.get("type");
+        const hashAccessToken = hashParams.get("access_token");
+        const hashRefreshToken = hashParams.get("refresh_token");
+        const hashError = hashParams.get("error");
+        const hashErrorDesc = decodeParam(hashParams.get("error_description"));
 
-      // 1. Handle explicit Supabase error params (?error= or #error_description=)
-      if (urlError || urlErrorDesc) {
-        if (rawHash) {
-          window.history.replaceState(null, "", "/reset-password");
-        }
-        if (!active) return;
-        setError(
-          urlErrorDesc
-            ? decodeURIComponent(urlErrorDesc.replace(/\+/g, " "))
-            : "This password reset link is invalid or has expired. Please request a new reset link."
+        const searchCode = searchParams.get("code");
+        const searchTokenHash = searchParams.get("token_hash");
+        const searchType = searchParams.get("type");
+        const searchError = searchParams.get("error");
+        const searchErrorDesc = decodeParam(
+          searchParams.get("error_description")
         );
-        setHasRecoverySession(false);
-        setCheckingSession(false);
-        return;
-      }
 
-      // 2. Cross-device implicit recovery flow: exchange hash tokens into session
-      if (accessToken && refreshToken && hashType === "recovery") {
-        const { data, error: sessionError } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
+        const applyVerifiedUser = (email?: string | null) => {
+          if (email?.toLowerCase() === DEMO_EMAIL) {
+            setIsDemoUser(true);
+            setHasRecoverySession(false);
+            setError("The public demo account password cannot be changed.");
+          } else {
+            setHasRecoverySession(true);
+            setError(null);
+            setDiagnosticError(null);
+          }
+        };
 
-        window.history.replaceState(null, "", "/reset-password");
+        // 1. Cross-device implicit hash tokens (#access_token=...&refresh_token=...)
+        if (hashAccessToken && hashRefreshToken) {
+          const { data, error: sessionError } = await supabase.auth.setSession({
+            access_token: hashAccessToken,
+            refresh_token: hashRefreshToken,
+          });
 
-        if (!active) return;
+          // Clear hash ONLY AFTER setSession has completely resolved
+          window.history.replaceState(null, "", "/reset-password");
 
-        if (sessionError || !data.user) {
-          setError(
+          if (!sessionError && data.user) {
+            applyVerifiedUser(data.user.email);
+            return;
+          }
+
+          detail =
             sessionError?.message ||
-              "This password reset link is invalid or has expired. Please request a new reset link."
-          );
-          setHasRecoverySession(false);
-          setCheckingSession(false);
+            "Could not establish session from recovery link tokens.";
+        }
+
+        // 2. Fallback: PKCE authorization code (?code=...)
+        if (searchCode) {
+          const { data, error: codeError } =
+            await supabase.auth.exchangeCodeForSession(searchCode);
+
+          window.history.replaceState(null, "", "/reset-password");
+
+          if (!codeError && data.user) {
+            applyVerifiedUser(data.user.email);
+            return;
+          }
+
+          detail =
+            codeError?.message || "Could not exchange password recovery code.";
+        }
+
+        // 3. Fallback: OTP token hash (?token_hash=...&type=recovery)
+        if (searchTokenHash && searchType) {
+          const { data, error: otpError } = await supabase.auth.verifyOtp({
+            token_hash: searchTokenHash,
+            type: searchType as EmailOtpType,
+          });
+
+          window.history.replaceState(null, "", "/reset-password");
+
+          if (!otpError && data.user) {
+            applyVerifiedUser(data.user.email);
+            return;
+          }
+
+          detail =
+            otpError?.message || "Could not verify password recovery token.";
+        }
+
+        // 4. Record any explicit Supabase error returned in hash or query params
+        if (hashErrorDesc || searchErrorDesc || hashError || searchError) {
+          detail =
+            hashErrorDesc ||
+            searchErrorDesc ||
+            hashError ||
+            searchError ||
+            detail;
+          if (rawHash || window.location.search) {
+            window.history.replaceState(null, "", "/reset-password");
+          }
+        }
+
+        // 5. Final check: existing authenticated / recovery session (e.g. after reload or callback)
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser();
+
+        if (user) {
+          applyVerifiedUser(user.email);
           return;
         }
 
-        if (data.user.email?.toLowerCase() === DEMO_EMAIL) {
-          setIsDemoUser(true);
-          setHasRecoverySession(false);
-          setError("The public demo account password cannot be changed.");
-        } else {
-          setHasRecoverySession(true);
-          setError(null);
+        if (!detail && userError?.message) {
+          detail = userError.message;
         }
+
+        setHasRecoverySession(false);
+        setDiagnosticError(detail);
+      } catch (err) {
+        setHasRecoverySession(false);
+        setDiagnosticError(
+          err instanceof Error
+            ? err.message
+            : "Unexpected error verifying password reset link."
+        );
+      } finally {
         setCheckingSession(false);
-        return;
       }
-
-      // 3. Fallback: verify existing authenticated/recovery user session (e.g. reload or PKCE callback)
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!active) return;
-
-      if (user) {
-        if (user.email?.toLowerCase() === DEMO_EMAIL) {
-          setIsDemoUser(true);
-          setHasRecoverySession(false);
-          setError("The public demo account password cannot be changed.");
-        } else {
-          setHasRecoverySession(true);
-          setError(null);
-        }
-      }
-
-      setCheckingSession(false);
     }
 
     void initRecoverySession();
+  }, [configured]);
+
+  // Separate auth-state listener so cleanup never interferes with one-time init
+  useEffect(() => {
+    if (!configured) return;
+    const supabase = createClient();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
       if (
         (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") &&
         session?.user
@@ -143,13 +209,13 @@ export default function ResetPasswordPage() {
         } else {
           setHasRecoverySession(true);
           setError(null);
+          setDiagnosticError(null);
         }
         setCheckingSession(false);
       }
     });
 
     return () => {
-      active = false;
       subscription.unsubscribe();
     };
   }, [configured]);
@@ -281,6 +347,11 @@ export default function ResetPasswordPage() {
                   {error ??
                     "Please open the password reset link from your email or request a fresh one from the sign-in screen."}
                 </p>
+                {diagnosticError && !isDemoUser && (
+                  <p className="mt-2 break-words rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
+                    Details: {diagnosticError}
+                  </p>
+                )}
               </div>
               <Link
                 href="/login"
