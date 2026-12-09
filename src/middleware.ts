@@ -15,6 +15,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Allow Supabase Auth PKCE callback route
+  if (pathname === "/auth/callback") {
+    return NextResponse.next();
+  }
+
   // Optional local preview mode when explicitly opted in and Supabase isn't configured yet
   if (isDemoModeEnabled()) {
     return NextResponse.next();
@@ -64,9 +69,11 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const isLoginRoute = pathname === "/login";
+  const isResetPasswordRoute = pathname === "/reset-password";
+  const isPublicAuthRoute = isLoginRoute || isResetPasswordRoute;
   const isApiRoute = pathname.startsWith("/api/");
 
-  if (!user && !isLoginRoute) {
+  if (!user && !isPublicAuthRoute) {
     if (isApiRoute) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
