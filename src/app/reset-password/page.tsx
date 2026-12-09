@@ -37,35 +37,96 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("error") === "invalid_link") {
-      setError(
-        "This password reset link is invalid or has expired. Please request a new reset link."
-      );
-    }
-
     const supabase = createClient();
     let active = true;
 
-    async function checkSession() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+    async function initRecoverySession() {
+      const searchParams = new URLSearchParams(window.location.search);
+      const rawHash = window.location.hash.startsWith("#")
+        ? window.location.hash.slice(1)
+        : window.location.hash;
+      const hashParams = new URLSearchParams(rawHash);
 
-      if (!active) return;
+      const urlError = searchParams.get("error") || hashParams.get("error");
+      const urlErrorDesc =
+        hashParams.get("error_description") ||
+        searchParams.get("error_description");
 
-      if (session?.user) {
-        if (session.user.email?.toLowerCase() === DEMO_EMAIL) {
+      const accessToken = hashParams.get("access_token");
+      const refreshToken = hashParams.get("refresh_token");
+      const hashType = hashParams.get("type");
+
+      // 1. Handle explicit Supabase error params (?error= or #error_description=)
+      if (urlError || urlErrorDesc) {
+        if (rawHash) {
+          window.history.replaceState(null, "", "/reset-password");
+        }
+        if (!active) return;
+        setError(
+          urlErrorDesc
+            ? decodeURIComponent(urlErrorDesc.replace(/\+/g, " "))
+            : "This password reset link is invalid or has expired. Please request a new reset link."
+        );
+        setHasRecoverySession(false);
+        setCheckingSession(false);
+        return;
+      }
+
+      // 2. Cross-device implicit recovery flow: exchange hash tokens into session
+      if (accessToken && refreshToken && hashType === "recovery") {
+        const { data, error: sessionError } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+
+        window.history.replaceState(null, "", "/reset-password");
+
+        if (!active) return;
+
+        if (sessionError || !data.user) {
+          setError(
+            sessionError?.message ||
+              "This password reset link is invalid or has expired. Please request a new reset link."
+          );
+          setHasRecoverySession(false);
+          setCheckingSession(false);
+          return;
+        }
+
+        if (data.user.email?.toLowerCase() === DEMO_EMAIL) {
           setIsDemoUser(true);
+          setHasRecoverySession(false);
           setError("The public demo account password cannot be changed.");
         } else {
           setHasRecoverySession(true);
+          setError(null);
+        }
+        setCheckingSession(false);
+        return;
+      }
+
+      // 3. Fallback: verify existing authenticated/recovery user session (e.g. reload or PKCE callback)
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!active) return;
+
+      if (user) {
+        if (user.email?.toLowerCase() === DEMO_EMAIL) {
+          setIsDemoUser(true);
+          setHasRecoverySession(false);
+          setError("The public demo account password cannot be changed.");
+        } else {
+          setHasRecoverySession(true);
+          setError(null);
         }
       }
+
       setCheckingSession(false);
     }
 
-    void checkSession();
+    void initRecoverySession();
 
     const {
       data: { subscription },

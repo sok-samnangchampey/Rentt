@@ -12,6 +12,7 @@ import {
   Mail,
   Sparkles,
 } from "lucide-react";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { APP_NAME } from "@/lib/branding";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -89,10 +90,21 @@ export default function LoginPage() {
 
       setLoading(true);
       try {
-        const supabase = createClient();
-        const redirectTo = `${window.location.origin}/auth/callback?next=/reset-password`;
+        const resetClient = createSupabaseClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          {
+            auth: {
+              flowType: "implicit",
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+            },
+          }
+        );
+        const redirectTo = `${window.location.origin}/reset-password`;
         const { error: resetError } =
-          await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+          await resetClient.auth.resetPasswordForEmail(normalizedEmail, {
             redirectTo,
           });
 
