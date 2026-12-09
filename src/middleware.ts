@@ -5,6 +5,11 @@ import { isDemoModeEnabled, isSupabaseConfigured } from "@/lib/supabase/config";
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Allow public health-check endpoint (returns no user data)
+  if (pathname === "/api/health" || pathname.startsWith("/api/health/")) {
+    return NextResponse.next();
+  }
+
   // Allow cron endpoint (protected by CRON_SECRET header inside route handler)
   if (pathname.startsWith("/api/cron/")) {
     return NextResponse.next();
@@ -82,8 +87,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Protect all routes except static assets, Next.js internals, and favicon.
+     * Protect all routes except static assets, Next.js internals, favicon, and /api/health.
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/health(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
