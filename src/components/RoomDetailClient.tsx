@@ -355,7 +355,7 @@ export function RoomDetailClient({ data }: RoomDetailClientProps) {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 sm:space-y-8">
       {/* Top Breadcrumb & Title */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>

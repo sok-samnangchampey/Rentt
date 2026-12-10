@@ -7,15 +7,20 @@ export const DEMO_ACCOUNT_EMAIL = "demo@rentt.app";
 export interface UserWorkspaceContext {
   workspaceName: string;
   isDemoAccount: boolean;
+  userEmail: string | null;
 }
 
 /**
- * Reads the authenticated user's custom workspace name and demo-account status
+ * Reads the authenticated user's custom workspace name, email, and demo-account status
  * directly from Supabase Auth (no SQL tables or queries needed).
  */
 export async function getUserWorkspaceContext(): Promise<UserWorkspaceContext> {
   if (isDemoModeEnabled()) {
-    return { workspaceName: DEFAULT_WORKSPACE_NAME, isDemoAccount: false };
+    return {
+      workspaceName: DEFAULT_WORKSPACE_NAME,
+      isDemoAccount: false,
+      userEmail: "demo-preview@rentt.app",
+    };
   }
 
   try {
@@ -30,12 +35,17 @@ export async function getUserWorkspaceContext(): Promise<UserWorkspaceContext> {
         ? raw.trim()
         : DEFAULT_WORKSPACE_NAME;
 
+    const userEmail = user?.email ?? null;
     const isDemoAccount =
-      user?.email?.toLowerCase() === DEMO_ACCOUNT_EMAIL;
+      userEmail?.toLowerCase() === DEMO_ACCOUNT_EMAIL;
 
-    return { workspaceName, isDemoAccount };
+    return { workspaceName, isDemoAccount, userEmail };
   } catch {
-    return { workspaceName: DEFAULT_WORKSPACE_NAME, isDemoAccount: false };
+    return {
+      workspaceName: DEFAULT_WORKSPACE_NAME,
+      isDemoAccount: false,
+      userEmail: null,
+    };
   }
 }
 

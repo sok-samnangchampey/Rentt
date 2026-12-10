@@ -7,7 +7,8 @@ import { getUserWorkspaceContext } from "@/lib/workspace";
 export const dynamic = "force-dynamic";
 
 export default async function TenantsPage() {
-  const { workspaceName, isDemoAccount } = await getUserWorkspaceContext();
+  const { workspaceName, isDemoAccount, userEmail } =
+    await getUserWorkspaceContext();
 
   try {
     const { tenants, isDemoMode } = await getTenantDirectory();
@@ -16,6 +17,7 @@ export default async function TenantsPage() {
         isDemoMode={isDemoMode}
         isDemoAccount={isDemoAccount}
         workspaceName={workspaceName}
+        userEmail={userEmail}
       >
         <TenantsClient initialTenants={tenants} isDemoMode={isDemoMode} />
       </AppShell>
@@ -26,7 +28,11 @@ export default async function TenantsPage() {
         ? err.message
         : "Failed to load your tenant directory from Supabase.";
     return (
-      <AppShell isDemoAccount={isDemoAccount} workspaceName={workspaceName}>
+      <AppShell
+        isDemoAccount={isDemoAccount}
+        workspaceName={workspaceName}
+        userEmail={userEmail}
+      >
         <QueryErrorState
           title="Unable to load tenant directory"
           message={message}

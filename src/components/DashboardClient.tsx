@@ -62,6 +62,7 @@ type FilterKey = "all" | "overdue" | "partial" | "expiring_holdover" | "vacant";
 interface DashboardClientProps {
   initialData: DashboardData;
   workspaceName?: string;
+  view?: "dashboard" | "rooms";
 }
 
 const URGENCY_STYLES = {
@@ -142,6 +143,7 @@ function recalculateRoomCard(
 export function DashboardClient({
   initialData,
   workspaceName = DEFAULT_WORKSPACE_NAME,
+  view = "dashboard",
 }: DashboardClientProps) {
   const router = useRouter();
   const [isRefreshing, startRefreshTransition] = useTransition();
@@ -656,17 +658,21 @@ export function DashboardClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 sm:space-y-8">
       {/* Page Title Row */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {displayWorkspaceName} ({rooms.length}{" "}
-            {rooms.length === 1 ? "Room" : "Rooms"})
+            {view === "rooms"
+              ? `Rooms (${rooms.length})`
+              : `${displayWorkspaceName} (${rooms.length} ${
+                  rooms.length === 1 ? "Room" : "Rooms"
+                })`}
           </h1>
           <p className="mt-0.5 text-sm text-slate-600">
-            Track staggered rent due dates, partial installments, and edit any
-            room, lease, or payment directly.
+            {view === "rooms"
+              ? "Filter units by payment or lease urgency, log installments, edit contracts, and export CSV reports."
+              : "Track staggered rent due dates, partial installments, and edit any room, lease, or payment directly."}
           </p>
         </div>
 
@@ -678,7 +684,8 @@ export function DashboardClient({
         )}
       </div>
 
-      {/* Top KPI Bar */}
+      {/* Top KPI Bar (shown on main Dashboard overview) */}
+      {view === "dashboard" && (
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
@@ -758,6 +765,7 @@ export function DashboardClient({
           </p>
         </div>
       </section>
+      )}
 
       {/* Filter Pills + Export CSV Toolbar */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

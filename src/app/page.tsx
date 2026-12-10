@@ -7,7 +7,8 @@ import { getUserWorkspaceContext } from "@/lib/workspace";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const { workspaceName, isDemoAccount } = await getUserWorkspaceContext();
+  const { workspaceName, isDemoAccount, userEmail } =
+    await getUserWorkspaceContext();
 
   try {
     const data = await getDashboardData();
@@ -16,6 +17,7 @@ export default async function DashboardPage() {
         isDemoMode={data.isDemoMode}
         isDemoAccount={isDemoAccount}
         workspaceName={workspaceName}
+        userEmail={userEmail}
       >
         <DashboardClient initialData={data} workspaceName={workspaceName} />
       </AppShell>
@@ -26,7 +28,11 @@ export default async function DashboardPage() {
         ? err.message
         : "Failed to load rooms and payment balances from Supabase.";
     return (
-      <AppShell isDemoAccount={isDemoAccount} workspaceName={workspaceName}>
+      <AppShell
+        isDemoAccount={isDemoAccount}
+        workspaceName={workspaceName}
+        userEmail={userEmail}
+      >
         <QueryErrorState
           title="Unable to load your dashboard"
           message={message}
