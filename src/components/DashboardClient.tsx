@@ -886,10 +886,19 @@ export function DashboardClient({
               },
             ];
 
+            const balanceColorClass =
+              card.remainingBalance <= 0
+                ? "text-slate-900"
+                : card.urgency === "red"
+                  ? "text-red-600"
+                  : card.urgency === "amber"
+                    ? "text-amber-700"
+                    : "text-slate-900";
+
             return (
               <div
                 key={card.room.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300"
+                className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300"
               >
                 {/* Top Row: Room # + Tenant Name | Concise Status Pill + Overflow Menu */}
                 <div className="flex items-start justify-between gap-3">
@@ -931,8 +940,8 @@ export function DashboardClient({
                   </div>
                 </div>
 
-                {/* High-Signal Financial & Schedule Body */}
-                <div className="mt-5">
+                {/* High-Signal Financial & Schedule Body (top-aligned across every card in a row) */}
+                <div className="mt-5 flex-1">
                   {isOccupied && card.contract ? (
                     <div className="space-y-2">
                       <div className="flex items-baseline justify-between gap-2">
@@ -940,7 +949,7 @@ export function DashboardClient({
                           Remaining balance
                         </span>
                         <span
-                          className={`text-lg font-semibold tabular-nums ${style.balanceText}`}
+                          className={`text-lg font-semibold tabular-nums ${balanceColorClass}`}
                         >
                           {formatCurrency(card.remainingBalance)}
                         </span>

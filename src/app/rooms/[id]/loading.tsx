@@ -1,7 +1,7 @@
 export default function RoomDetailLoading() {
   return (
     <div className="min-h-screen bg-slate-50">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="flex h-16 items-center gap-3 border-b border-slate-200/80 px-5">
           <div className="h-8 w-8 animate-pulse rounded-lg bg-slate-200" />
           <div className="h-3.5 w-28 animate-pulse rounded bg-slate-200" />
@@ -13,7 +13,7 @@ export default function RoomDetailLoading() {
         <div className="h-9 w-9 animate-pulse rounded-xl bg-slate-200" />
       </div>
 
-      <div className="lg:pl-64">
+      <div className="lg:pl-72">
         <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-8 lg:px-8">
           <div className="space-y-2">
             <div className="h-3.5 w-36 animate-pulse rounded bg-slate-200" />

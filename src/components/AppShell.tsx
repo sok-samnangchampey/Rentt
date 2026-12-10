@@ -136,19 +136,19 @@ export function AppShell({
   const renderSidebarContent = (isMobileDrawer = false) => (
     <div className="flex h-full flex-col bg-white">
       {/* Top: Brand + Editable Workspace Name */}
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 px-5">
+      <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-3">
         <Link
           href="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="flex min-w-0 items-center gap-2.5"
+          className="flex min-w-0 flex-1 items-center gap-2.5"
         >
           <img
             src="/logo.png"
             alt="Rentt Logo"
             className="h-8 w-8 shrink-0 object-contain mix-blend-multiply"
           />
-          <div className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-bold tracking-tight text-slate-900">
+          <div className="min-w-0 leading-snug">
+            <span className="block text-[13.5px] font-bold leading-snug tracking-tight text-slate-900 break-words">
               {displayWorkspaceName}
             </span>
             <span className="block text-[11px] font-medium text-slate-500">
@@ -250,7 +250,7 @@ export function AppShell({
   return (
     <div className="min-h-screen overflow-x-hidden bg-slate-50">
       {/* Desktop Fixed Left Sidebar (lg+) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-slate-200 bg-white lg:flex">
         {renderSidebarContent(false)}
       </aside>
 
@@ -318,7 +318,7 @@ export function AppShell({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-col lg:pl-72">
         {isDemoAccount && (
           <div className="border-b border-sky-200 bg-sky-50/90">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-sky-900 sm:px-6 lg:px-8">
