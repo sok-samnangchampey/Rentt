@@ -241,7 +241,7 @@ export function AppShell({
                 <img
                   src="/logo.png"
                   alt="Rentt Logo"
-                  className="h-8 w-8 shrink-0 object-contain"
+                  className="h-8 w-8 shrink-0 object-contain mix-blend-multiply"
                 />
                 <div className="min-w-0 leading-tight">
                   <span className="block max-w-[160px] truncate text-sm font-bold tracking-tight text-slate-900 sm:max-w-[220px]">

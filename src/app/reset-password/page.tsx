@@ -284,7 +284,7 @@ export default function ResetPasswordPage() {
         <img
           src="/logo.png"
           alt="Rentt Logo"
-          className="h-14 w-14 object-contain mx-auto mb-3"
+          className="h-14 w-14 object-contain mx-auto mb-3 mix-blend-multiply"
         />
         <h1 className="text-center text-2xl font-bold tracking-tight text-slate-900">
           Reset Your Password
