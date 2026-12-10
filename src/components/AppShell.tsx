@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   AlertCircle,
-  Building2,
   CheckCircle2,
   DoorClosed,
   Info,
@@ -239,9 +238,11 @@ export function AppShell({
           <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-initial md:gap-5">
             <div className="flex min-w-0 items-center gap-1.5">
               <Link href="/" className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
-                  <Building2 className="h-5 w-5" />
-                </div>
+                <img
+                  src="/logo.png"
+                  alt="Rentt Logo"
+                  className="h-8 w-8 shrink-0 object-contain"
+                />
                 <div className="min-w-0 leading-tight">
                   <span className="block max-w-[160px] truncate text-sm font-bold tracking-tight text-slate-900 sm:max-w-[220px]">
                     {displayWorkspaceName}

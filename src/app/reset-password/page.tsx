@@ -8,7 +8,6 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Building2,
   CheckCircle2,
   KeyRound,
   Lock,
@@ -282,12 +281,12 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-sm">
-            <Building2 className="h-6 w-6" />
-          </div>
-        </div>
-        <h1 className="mt-5 text-center text-2xl font-bold tracking-tight text-slate-900">
+        <img
+          src="/logo.png"
+          alt="Rentt Logo"
+          className="h-14 w-14 object-contain mx-auto mb-3"
+        />
+        <h1 className="text-center text-2xl font-bold tracking-tight text-slate-900">
           Reset Your Password
         </h1>
         <p className="mt-1.5 text-center text-sm text-slate-600">
