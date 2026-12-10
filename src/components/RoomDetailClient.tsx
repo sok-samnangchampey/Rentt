@@ -36,6 +36,7 @@ import {
   LogPaymentDrawer,
   type LogPaymentTarget,
 } from "@/components/LogPaymentDrawer";
+import { RowActionMenu } from "@/components/RowActionMenu";
 import {
   calculateEndDateIso,
   formatBillingMonth,
@@ -356,22 +357,22 @@ export function RoomDetailClient({ data }: RoomDetailClientProps) {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      {/* Top Breadcrumb & Title */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Clean Page Header: Breadcrumb + Title Left, Single Primary CTA Right */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-900"
+            href="/rooms"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to 14-Room Dashboard
+            Back to Rooms
           </Link>
-          <div className="mt-1.5 flex items-center gap-3">
+          <div className="mt-1.5 flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Room {room.room_number}
             </h1>
             <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${
                 room.status === "occupied"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : room.status === "maintenance"
@@ -382,30 +383,82 @@ export function RoomDetailClient({ data }: RoomDetailClientProps) {
               {room.status}
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Base rent: {formatCurrency(room.base_rent)}/mo
+          <p className="mt-1 text-sm text-slate-500">
+            Base rent {formatCurrency(room.base_rent)}/mo
             {totalOpenBalance > 0 && (
               <>
                 {" · "}
-                <span className="font-semibold text-red-600">
-                  Open balance: {formatCurrency(totalOpenBalance)}
+                <span className="font-medium text-red-600">
+                  {formatCurrency(totalOpenBalance)} open balance
                 </span>
               </>
             )}
           </p>
         </div>
 
-        {toast && (
-          <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 shadow-sm">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            {toast}
+        {activeContract ? (
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setRenewDuration(activeContract.duration_months);
+                setRenewStartDate(todayIso);
+                setRenewRent(String(activeContract.monthly_rent));
+                setRenewDueDay(String(activeContract.monthly_due_day));
+                setRenewDeposit(String(activeContract.deposit_amount));
+                setActionError(null);
+                setShowRenewModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Renew Contract
+            </button>
+            <RowActionMenu
+              label={`Room ${room.room_number} actions`}
+              items={[
+                {
+                  label: "Create Invoice",
+                  icon: <FilePlus2 className="h-3.5 w-3.5 text-slate-400" />,
+                  onClick: openCreateInvoiceModal,
+                },
+                {
+                  label: "Move Out Tenant",
+                  icon: <DoorOpen className="h-3.5 w-3.5" />,
+                  tone: "danger",
+                  onClick: () => {
+                    setActionError(null);
+                    setShowMoveOutModal(true);
+                  },
+                },
+              ]}
+            />
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setActionError(null);
+              setShowAssignModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 sm:self-auto"
+          >
+            <UserPlus className="h-4 w-4" />
+            Assign Tenant
+          </button>
         )}
       </div>
 
+      {toast && (
+        <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          {toast}
+        </div>
+      )}
+
       {/* Active Contract Card OR Vacant Card */}
       {activeContract ? (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {/* Urgency Alert Banner if Holdover or Expiring */}
           {contractHealth.status === "holdover" && (
             <div className="flex flex-col gap-2 border-b border-red-200 bg-red-50 px-5 py-3 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between">
@@ -496,36 +549,7 @@ export function RoomDetailClient({ data }: RoomDetailClientProps) {
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRenewDuration(activeContract.duration_months);
-                    setRenewStartDate(todayIso);
-                    setRenewRent(String(activeContract.monthly_rent));
-                    setRenewDueDay(String(activeContract.monthly_due_day));
-                    setRenewDeposit(String(activeContract.deposit_amount));
-                    setActionError(null);
-                    setShowRenewModal(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Renew Contract
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActionError(null);
-                    setShowMoveOutModal(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50"
-                >
-                  <DoorOpen className="h-3.5 w-3.5" />
-                  Move Out
-                </button>
-              </div>
+              {/* Lease metadata */}
             </div>
 
             {/* Key Lease Stats Grid */}
@@ -714,15 +738,7 @@ export function RoomDetailClient({ data }: RoomDetailClientProps) {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditInvoiceModal(inv)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Edit
-                        </button>
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -734,11 +750,25 @@ export function RoomDetailClient({ data }: RoomDetailClientProps) {
                               invoice: inv,
                             })
                           }
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Payment
+                          Log Payment
                         </button>
+                        <RowActionMenu
+                          label={`Actions for ${formatBillingMonth(
+                            inv.billing_month
+                          )}`}
+                          items={[
+                            {
+                              label: "Edit Invoice",
+                              icon: (
+                                <Edit3 className="h-3.5 w-3.5 text-slate-400" />
+                              ),
+                              onClick: () => openEditInvoiceModal(inv),
+                            },
+                          ]}
+                        />
                       </div>
                     </div>
                   </div>
@@ -851,45 +881,44 @@ export function RoomDetailClient({ data }: RoomDetailClientProps) {
 
                                 return (
                                   <tr key={p.id}>
-                                    <td className="py-2.5 pr-4 font-medium text-slate-700 whitespace-nowrap">
+                                    <td className="py-3.5 pr-4 font-medium text-slate-700 whitespace-nowrap">
                                       {formatShortDate(p.payment_date)}
                                     </td>
-                                    <td className="py-2.5 pr-4 font-bold text-emerald-700 tabular-nums whitespace-nowrap">
+                                    <td className="py-3.5 pr-4 font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
                                       +{formatCurrency(p.amount_paid)}
                                     </td>
-                                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                                    <td className="py-3.5 pr-4 whitespace-nowrap">
                                       <span className="inline-flex rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
                                         {METHOD_LABELS[p.method]}
                                       </span>
                                     </td>
-                                    <td className="py-2.5 pr-4 text-slate-600">
+                                    <td className="py-3.5 pr-4 text-slate-500">
                                       {p.notes || "—"}
                                     </td>
-                                    <td className="py-2.5 text-right whitespace-nowrap">
-                                      <div className="inline-flex items-center gap-1.5">
-                                        <button
-                                          type="button"
-                                          disabled={isBusy}
-                                          onClick={() => startEditPayment(p)}
-                                          title="Edit payment entry"
-                                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
-                                        >
-                                          <Edit3 className="h-3 w-3" />
-                                          Edit
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={isBusy}
-                                          onClick={() =>
-                                            handleDeletePayment(p.id)
-                                          }
-                                          title="Delete payment entry"
-                                          className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
-                                        >
-                                          <Trash2 className="h-3 w-3" />
-                                          Delete
-                                        </button>
-                                      </div>
+                                    <td className="py-3.5 text-right whitespace-nowrap">
+                                      <RowActionMenu
+                                        label="Payment actions"
+                                        items={[
+                                          {
+                                            label: "Edit Payment",
+                                            icon: (
+                                              <Edit3 className="h-3.5 w-3.5 text-slate-400" />
+                                            ),
+                                            disabled: isBusy,
+                                            onClick: () => startEditPayment(p),
+                                          },
+                                          {
+                                            label: "Delete Payment",
+                                            icon: (
+                                              <Trash2 className="h-3.5 w-3.5" />
+                                            ),
+                                            tone: "danger",
+                                            disabled: isBusy,
+                                            onClick: () =>
+                                              handleDeletePayment(p.id),
+                                          },
+                                        ]}
+                                      />
                                     </td>
                                   </tr>
                                 );
