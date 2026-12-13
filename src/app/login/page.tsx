@@ -1,22 +1,53 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Loader2,
   Lock,
   Mail,
+  Phone,
   Sparkles,
 } from "lucide-react";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { APP_NAME } from "@/lib/branding";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 const DEMO_EMAIL = "demo@rentt.app";
+
+function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.02c-1.08.72-2.46 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.12A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.27A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.27V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.12Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.78c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.12C6.23 6.89 8.88 4.78 12 4.78Z"
+      />
+    </svg>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,10 +56,64 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+
+  // Surface OAuth callback errors if redirected back with ?error=...
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const callbackError = params.get("error");
+    if (callbackError) {
+      setError(
+        callbackError === "auth_callback_failed"
+          ? "Google sign-in could not be completed. Please try again."
+          : callbackError
+      );
+      window.history.replaceState(null, "", "/login");
+    }
+  }, []);
+
+  const anyBusy = loading || googleLoading || demoLoading;
+
+  async function handleGoogleSignIn() {
+    setError(null);
+    setNotice(null);
+
+    if (!configured) {
+      setError(
+        "Supabase credentials are not configured yet. Copy .env.local.example to .env.local and add your Supabase project keys."
+      );
+      return;
+    }
+
+    setGoogleLoading(true);
+    try {
+      const supabase = createClient();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (oauthError) {
+        setError(oauthError.message);
+        setGoogleLoading(false);
+      }
+      // On success, browser redirects to Google OAuth consent screen.
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to start Google Sign-In right now."
+      );
+      setGoogleLoading(false);
+    }
+  }
 
   async function handleDemoLogin() {
     setError(null);
@@ -140,9 +225,17 @@ export default function LoginPage() {
       const supabase = createClient();
 
       if (mode === "signup") {
+        const trimmedPhone = contactPhone.trim();
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: trimmedPhone
+            ? {
+                data: {
+                  contact_phone: trimmedPhone,
+                },
+              }
+            : undefined,
         });
 
         if (signUpError) {
@@ -200,9 +293,7 @@ export default function LoginPage() {
         <p className="mt-1.5 text-center text-sm text-slate-600">
           {mode === "forgot"
             ? "Enter your email to receive a password reset link"
-            : mode === "signin"
-              ? `Sign in to your ${APP_NAME} apartment workspace`
-              : `Create your ${APP_NAME} account to manage your rooms & tenants`}
+            : "Apartment rent, lease, and payment tracker for independent landlords."}
         </p>
       </div>
 
@@ -280,7 +371,38 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Google OAuth Button (separated cleanly above email form on Sign In / Create Account) */}
+          {mode !== "forgot" && (
+            <>
+              <button
+                type="button"
+                disabled={anyBusy}
+                onClick={handleGoogleSignIn}
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {googleLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
+                ) : (
+                  <GoogleIcon className="h-4 w-4" />
+                )}
+                <span>
+                  {googleLoading
+                    ? "Redirecting to Google..."
+                    : "Continue with Google"}
+                </span>
+              </button>
+
+              <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  or continue with email
+                </span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+            </>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="email"
@@ -347,9 +469,41 @@ export default function LoginPage() {
               </div>
             )}
 
+            {mode === "signup" && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="contact-phone"
+                    className="block text-sm font-medium text-slate-700"
+                  >
+                    Phone Number
+                  </label>
+                  <span className="text-[11px] font-medium text-slate-400">
+                    Optional
+                  </span>
+                </div>
+                <div className="relative mt-1.5">
+                  <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="contact-phone"
+                    name="contactPhone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    placeholder="+855 12 345 678"
+                    className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Include country code, e.g. +855
+                </p>
+              </div>
+            )}
+
             <button
               type="submit"
-              disabled={loading || demoLoading}
+              disabled={anyBusy}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading
@@ -394,7 +548,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                disabled={loading || demoLoading}
+                disabled={anyBusy}
                 onClick={handleDemoLogin}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -409,7 +563,13 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-xs text-slate-500">
           Multi-tenant data isolation powered by Supabase Auth &amp; Row Level
-          Security
+          Security ·{" "}
+          <Link
+            href="/privacy"
+            className="font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900"
+          >
+            Privacy Policy
+          </Link>
         </p>
       </div>
     </div>

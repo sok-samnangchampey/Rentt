@@ -10,6 +10,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Allow public Privacy Policy page (required for Google OAuth consent screen)
+  if (pathname === "/privacy" || pathname.startsWith("/privacy/")) {
+    return NextResponse.next();
+  }
+
   // Allow cron endpoint (protected by CRON_SECRET header inside route handler)
   if (pathname.startsWith("/api/cron/")) {
     return NextResponse.next();

@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   title: `${APP_NAME} — Apartment Management`,
   description:
     "Rentt is an apartment management dashboard for staggered rent tracking, partial payments, lease renewals, and a private tenant ID vault.",
+  verification: {
+    google: "Qo1Hy562cSSa34zMyZxOKUy4u0Kca1pQfIiKwEHxYYo",
+  },
 };
 
 export default function RootLayout({

@@ -7,7 +7,7 @@ import { getUserWorkspaceContext } from "@/lib/workspace";
 export const dynamic = "force-dynamic";
 
 export default async function RoomsPage() {
-  const { workspaceName, isDemoAccount, userEmail } =
+  const { workspaceName, isDemoAccount, userEmail, contactPhone } =
     await getUserWorkspaceContext();
 
   try {
@@ -18,6 +18,7 @@ export default async function RoomsPage() {
         isDemoAccount={isDemoAccount}
         workspaceName={workspaceName}
         userEmail={userEmail}
+        contactPhone={contactPhone}
       >
         <DashboardClient
           initialData={data}
@@ -36,6 +37,7 @@ export default async function RoomsPage() {
         isDemoAccount={isDemoAccount}
         workspaceName={workspaceName}
         userEmail={userEmail}
+        contactPhone={contactPhone}
       >
         <QueryErrorState title="Unable to load rooms" message={message} />
       </AppShell>

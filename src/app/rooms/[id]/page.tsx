@@ -19,7 +19,7 @@ export default async function RoomDetailPage({ params }: RoomPageProps) {
     notFound();
   }
 
-  const { workspaceName, isDemoAccount, userEmail } =
+  const { workspaceName, isDemoAccount, userEmail, contactPhone } =
     await getUserWorkspaceContext();
 
   let data;
@@ -35,6 +35,7 @@ export default async function RoomDetailPage({ params }: RoomPageProps) {
         isDemoAccount={isDemoAccount}
         workspaceName={workspaceName}
         userEmail={userEmail}
+        contactPhone={contactPhone}
       >
         <QueryErrorState
           title="Unable to load room ledger"
@@ -54,6 +55,7 @@ export default async function RoomDetailPage({ params }: RoomPageProps) {
       isDemoAccount={isDemoAccount}
       workspaceName={workspaceName}
       userEmail={userEmail}
+      contactPhone={contactPhone}
     >
       <RoomDetailClient data={data} />
     </AppShell>

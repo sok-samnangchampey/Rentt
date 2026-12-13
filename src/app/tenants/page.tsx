@@ -7,7 +7,7 @@ import { getUserWorkspaceContext } from "@/lib/workspace";
 export const dynamic = "force-dynamic";
 
 export default async function TenantsPage() {
-  const { workspaceName, isDemoAccount, userEmail } =
+  const { workspaceName, isDemoAccount, userEmail, contactPhone } =
     await getUserWorkspaceContext();
 
   try {
@@ -18,6 +18,7 @@ export default async function TenantsPage() {
         isDemoAccount={isDemoAccount}
         workspaceName={workspaceName}
         userEmail={userEmail}
+        contactPhone={contactPhone}
       >
         <TenantsClient initialTenants={tenants} isDemoMode={isDemoMode} />
       </AppShell>
@@ -32,6 +33,7 @@ export default async function TenantsPage() {
         isDemoAccount={isDemoAccount}
         workspaceName={workspaceName}
         userEmail={userEmail}
+        contactPhone={contactPhone}
       >
         <QueryErrorState
           title="Unable to load tenant directory"
