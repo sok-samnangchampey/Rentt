@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import {
   AlertCircle,
@@ -20,33 +21,63 @@ import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 const DEMO_EMAIL = "demo@rentt.app";
+const GOOGLE_CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? "";
 
-function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.02c-1.08.72-2.46 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.12A12 12 0 0 0 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.27A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.27V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.12Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.78c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.12C6.23 6.89 8.88 4.78 12 4.78Z"
-      />
-    </svg>
-  );
+interface GoogleCredentialResponse {
+  credential?: string;
+  select_by?: string;
+}
+
+interface GsiButtonConfiguration {
+  type?: "standard" | "icon";
+  theme?: "outline" | "filled_blue" | "filled_black";
+  size?: "large" | "medium" | "small";
+  text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+  shape?: "rectangular" | "pill" | "circle" | "square";
+  logo_alignment?: "left" | "center";
+  width?: number;
+}
+
+interface GoogleIdConfiguration {
+  client_id: string;
+  callback: (response: GoogleCredentialResponse) => void;
+  nonce?: string;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (config: GoogleIdConfiguration) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: GsiButtonConfiguration
+          ) => void;
+        };
+      };
+    };
+  }
+}
+
+async function generateNoncePair(): Promise<{
+  rawNonce: string;
+  hashedNonce: string;
+}> {
+  const randomBytes = new Uint8Array(32);
+  window.crypto.getRandomValues(randomBytes);
+  const rawNonce = Array.from(randomBytes, (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("");
+
+  const encoded = new TextEncoder().encode(rawNonce);
+  const hashBuffer = await window.crypto.subtle.digest("SHA-256", encoded);
+  const hashedNonce = Array.from(new Uint8Array(hashBuffer), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("");
+
+  return { rawNonce, hashedNonce };
 }
 
 export default function LoginPage() {
@@ -62,6 +93,14 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [gisReady, setGisReady] = useState(false);
+  const [gisError, setGisError] = useState<string | null>(null);
+
+  const googleButtonRef = useRef<HTMLDivElement | null>(null);
+  const rawNonceRef = useRef<string | null>(null);
+  const gisInitSeqRef = useRef(0);
+
+  const showGoogleAuth = mode !== "forgot";
 
   // Surface OAuth callback errors if redirected back with ?error=...
   useEffect(() => {
@@ -79,41 +118,142 @@ export default function LoginPage() {
 
   const anyBusy = loading || googleLoading || demoLoading;
 
-  async function handleGoogleSignIn() {
-    setError(null);
-    setNotice(null);
+  const handleGoogleCredentialResponse = useCallback(
+    async (response: GoogleCredentialResponse) => {
+      setError(null);
+      setNotice(null);
 
-    if (!configured) {
-      setError(
-        "Supabase credentials are not configured yet. Copy .env.local.example to .env.local and add your Supabase project keys."
-      );
+      if (!configured) {
+        setError(
+          "Supabase credentials are not configured yet. Copy .env.local.example to .env.local and add your Supabase project keys."
+        );
+        return;
+      }
+
+      if (!response.credential) {
+        setError(
+          "Google sign-in did not return an ID token. Please try again."
+        );
+        return;
+      }
+
+      const rawNonce = rawNonceRef.current;
+      if (!rawNonce) {
+        setError(
+          "Google sign-in session could not be verified. Please refresh the page and try again."
+        );
+        return;
+      }
+
+      setGoogleLoading(true);
+      try {
+        const supabase = createClient();
+        const { error: idTokenError } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: response.credential,
+          nonce: rawNonce,
+        });
+
+        if (idTokenError) {
+          setError(idTokenError.message);
+          setGoogleLoading(false);
+          return;
+        }
+
+        router.push("/");
+        router.refresh();
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to complete Google Sign-In right now."
+        );
+        setGoogleLoading(false);
+      }
+    },
+    [configured, router]
+  );
+
+  const initializeGoogleSignIn = useCallback(async () => {
+    if (!GOOGLE_CLIENT_ID || !showGoogleAuth) {
       return;
     }
 
-    setGoogleLoading(true);
+    const googleId = window.google?.accounts?.id;
+    const container = googleButtonRef.current;
+    if (!googleId || !container) {
+      return;
+    }
+
+    const seq = ++gisInitSeqRef.current;
+    setGisError(null);
+
     try {
-      const supabase = createClient();
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
+      if (!window.crypto?.subtle) {
+        throw new Error(
+          "Google Sign-In requires a secure context (HTTPS or localhost) with Web Crypto support."
+        );
+      }
+
+      const { rawNonce, hashedNonce } = await generateNoncePair();
+
+      if (seq !== gisInitSeqRef.current || !googleButtonRef.current) {
+        return;
+      }
+
+      rawNonceRef.current = rawNonce;
+
+      googleId.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleCredentialResponse,
+        nonce: hashedNonce,
       });
 
-      if (oauthError) {
-        setError(oauthError.message);
-        setGoogleLoading(false);
-      }
-      // On success, browser redirects to Google OAuth consent screen.
+      const currentContainer = googleButtonRef.current;
+      const measuredWidth = Math.floor(
+        currentContainer.getBoundingClientRect().width
+      );
+      const buttonWidth =
+        measuredWidth > 0 ? Math.min(400, Math.max(200, measuredWidth)) : 380;
+
+      currentContainer.innerHTML = "";
+      googleId.renderButton(currentContainer, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        logo_alignment: "center",
+        width: buttonWidth,
+      });
+
+      setGisReady(true);
     } catch (err) {
-      setError(
+      if (seq !== gisInitSeqRef.current) {
+        return;
+      }
+      setGisError(
         err instanceof Error
           ? err.message
-          : "Unable to start Google Sign-In right now."
+          : "Unable to initialize Google Sign-In."
       );
-      setGoogleLoading(false);
     }
-  }
+  }, [handleGoogleCredentialResponse, showGoogleAuth]);
+
+  useEffect(() => {
+    if (!showGoogleAuth || !GOOGLE_CLIENT_ID) {
+      setGisReady(false);
+      return;
+    }
+
+    if (window.google?.accounts?.id) {
+      void initializeGoogleSignIn();
+    }
+
+    return () => {
+      gisInitSeqRef.current += 1;
+    };
+  }, [showGoogleAuth, initializeGoogleSignIn]);
 
   async function handleDemoLogin() {
     setError(null);
@@ -281,6 +421,21 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
+      {GOOGLE_CLIENT_ID && (
+        <Script
+          src="https://accounts.google.com/gsi/client"
+          strategy="afterInteractive"
+          onLoad={() => {
+            void initializeGoogleSignIn();
+          }}
+          onError={() => {
+            setGisError(
+              "Unable to load Google Sign-In. Please check your connection and try again."
+            );
+          }}
+        />
+      )}
+
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <img
           src="/logo.png"
@@ -371,26 +526,63 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* Google OAuth Button (separated cleanly above email form on Sign In / Create Account) */}
-          {mode !== "forgot" && (
+          {/* Google Identity Services Button (separated cleanly above email form on Sign In / Create Account) */}
+          {showGoogleAuth && (
             <>
-              <button
-                type="button"
-                disabled={anyBusy}
-                onClick={handleGoogleSignIn}
-                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {googleLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
-                ) : (
-                  <GoogleIcon className="h-4 w-4" />
-                )}
-                <span>
-                  {googleLoading
-                    ? "Redirecting to Google..."
-                    : "Continue with Google"}
-                </span>
-              </button>
+              {!GOOGLE_CLIENT_ID ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  <span>
+                    Google Sign-In is not configured. Set{" "}
+                    <code className="rounded bg-red-100 px-1 py-0.5 font-mono text-xs">
+                      NEXT_PUBLIC_GOOGLE_CLIENT_ID
+                    </code>{" "}
+                    in your environment variables and restart the server.
+                  </span>
+                </div>
+              ) : gisError ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  <span>{gisError}</span>
+                </div>
+              ) : (
+                <div className="relative w-full">
+                  <div
+                    ref={googleButtonRef}
+                    className={`flex min-h-[44px] w-full items-center justify-center overflow-hidden transition-opacity ${
+                      !gisReady
+                        ? "opacity-0"
+                        : anyBusy
+                          ? "pointer-events-none opacity-60"
+                          : "opacity-100"
+                    }`}
+                  />
+                  {!gisReady && !googleLoading && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-400"
+                    >
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Loading Google Sign-In...</span>
+                    </div>
+                  )}
+                  {googleLoading && (
+                    <div
+                      role="status"
+                      className="absolute inset-0 flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white/95 text-sm font-semibold text-slate-700"
+                    >
+                      <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
+                      <span>Signing in with Google...</span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="my-5 flex items-center gap-3">
                 <div className="h-px flex-1 bg-slate-200" />
